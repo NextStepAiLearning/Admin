@@ -95,7 +95,8 @@ var CF=[['org','Organization name'],['tagline','Tagline (optional)'],['title','T
 var IM=[['logo','Logo (optional)',220,90],['sig_trainer','Trainer signature (PNG)',320,120],['sig_director','Director signature (PNG)',320,120]];
 function vSt(){return '<div class="glass card"><h3>Certificate settings</h3><div class="g2">'+CF.map(function(c){var id='c_'+c[0];return '<div><label>'+c[1]+'</label>'+(c[0]=='minutes'?'<select id="'+id+'"><option value="">No time limit</option>'+['5','10','15','20','25','30','45','60','90'].map(function(m){return '<option value="'+m+'">'+m+' minutes</option>'}).join('')+'</select>':c[0]=='mode'?'<select id="'+id+'"><option value="">Not shown</option><option>Online</option><option>In-Person</option></select>':'<input id="'+id+'">')+'</div>'}).join('')+
  IM.map(function(m){return '<div><label>'+m[1]+(R.cfg['has_'+m[0]]?' (uploaded)':'')+'</label><input type="file" accept="image/*" data-k="'+m[0]+'"></div>'}).join('')+'</div><label><input type="checkbox" id="c_combined"> Trainer and Director are the same person</label><button class="g" id="sv">Save settings</button></div>'+
- '<div class="glass card"><h3>Request notifications</h3><p class="sub">Optional. New website requests are emailed here. Leave empty for no emails.</p><label>Notification email</label><input id="ne" type="email" value="'+E(R.notify||'')+'"><button id="nes">Save</button></div>'}
+ '<div class="glass card"><h3>Request notifications</h3><p class="sub">Optional. New website requests are emailed here. Leave empty for no emails.</p><label>Notification email</label><input id="ne" type="email" value="'+E(R.notify||'')+'"><button id="nes">Save</button></div>'+
+ '<div class="glass card"><h3>Applicant emails</h3><p class="sub">Automatic emails to applicants: request received, and status changes (Contacted, Approved, Completed, Rejected). Sent free through your Google account (about 100 per day). Replies go to the address below.</p><label><input type="checkbox" id="mo"'+(R.mailon!==false?' checked':'')+'> Send automatic emails to applicants</label><label>Reply-to email (your own mailbox)</label><input id="re" type="email" value="'+E(R.reply||'')+'"><button id="mos">Save</button></div>'}
 function fillSt(){CF.forEach(function(c){var e=$('c_'+c[0]);if(c[0]=='minutes'&&R.cfg.minutes&&![].some.call(e.options,function(o){return o.value==R.cfg.minutes}))e.add(new Option(R.cfg.minutes+' minutes',R.cfg.minutes));e.value=R.cfg[c[0]]||''});$('c_combined').checked=R.cfg.combined=='YES'}
 $('tabs').onclick=function(e){var t=e.target.closest('button');if(t){tab=t.dataset.t;draw()}};
 $('main').onchange=function(e){var t=e.target,id=t.id;
@@ -107,9 +108,9 @@ $('main').onchange=function(e){var t=e.target,id=t.id;
  else if(t.type=='file'&&t.dataset.k){var m=IM.filter(function(x){return x[0]==t.dataset.k})[0];rs(t.files[0],m[2],m[3],false,'image/png',function(u){imgs[m[0]]=u;toast('Image ready. Press Save settings.','ok')})}};
 $('main').oninput=function(e){if(e.target.id=='pq')$('pt').innerHTML=ptRows(e.target.value)};
 $('main').onclick=function(e){var t=e.target.closest('button');if(!t)return;var a=t.dataset.a,id=t.id,d=t.dataset;
- var go=function(o,m){load(t,o).then(function(r){if(r&&m)toast(m,'ok')})};
+ var go=function(o,m){load(t,o).then(function(r){if(r&&m)toast(m+(r.mailed=='sent'?' Email sent to the applicant.':r.mailed=='failed'?' (Email could not be sent. Check Settings and the daily quota.)':''),'ok')})};
  if(a=='st')go({op:'appstatus',id:d.id,status:d.v},'Status updated.');
- else if(a=='exam'){if(confirm('Add this person to the exam list so they can take the assessment?'))go({op:'appexam',id:d.id},'Added to exam list. Approved.')}
+ else if(a=='exam'){if(confirm('Add this person to the exam list and email them the login instructions?'))go({op:'appexam',id:d.id},'Added to exam list. Approved.')}
  else if(a=='del'){if(confirm('Delete this request?'))go({op:'delapp',id:d.id},'Deleted.')}
  else if(a=='retake')go({op:'retake',phone:d.ph},'Allowed again.');
  else if(a=='remove'){if(confirm('Remove this person?'))go({op:'remove',phone:d.ph},'Removed.')}
@@ -118,6 +119,7 @@ $('main').onclick=function(e){var t=e.target.closest('button');if(!t)return;var 
  else if(id=='ad1')load(t,{op:'add',phone:$('np').value,name:$('nn').value,photo:nph}).then(function(r){if(r){nph='';toast('Participant added.','ok')}});
  else if(id=='pja')load(t,{op:'addproject',title:$('pjt').value,tag:$('pjg').value,desc:$('pjd').value,image:pjImg}).then(function(r){if(r){pjImg='';toast('Project added.','ok')}});
  else if(id=='sv'){var v={};CF.forEach(function(c){v[c[0]]=$('c_'+c[0]).value});v.combined=$('c_combined').checked?'YES':'';for(var k in imgs)v[k]=imgs[k];load(t,{op:'setcfg',values:v}).then(function(r){if(r){imgs={};toast('Settings saved.','ok')}})}
+ else if(id=='mos')load(t,{op:'setcfg',values:{site_mail_on:$('mo').checked?'YES':'NO',site_reply_email:$('re').value.trim()}}).then(function(r){if(r)toast('Saved.','ok')});
  else if(id=='nes')load(t,{op:'setcfg',values:{site_notify_email:$('ne').value.trim()}}).then(function(r){if(r)toast('Saved.','ok')})};
 $('pf').onchange=function(){if(this.files[0])rs(this.files[0],200,250,true,'image/jpeg',function(u){load(null,{op:'photo',phone:pfT,photo:u}).then(function(){toast('Photo saved.','ok')})});this.value=''};
 $('go').onclick=function(){pw=$('pw').value;load(this)};$('pw').onkeydown=function(e){if(e.key=='Enter')$('go').click()};
