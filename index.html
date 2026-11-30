@@ -99,6 +99,29 @@ function api(o,btn){o.pw=pw;busy(1);if(btn)btn.classList.add('ld');
  .then(function(r){busy(0);if(btn)btn.classList.remove('ld');if(r.error){toast(r.error,'er');return null}return r})}
 function load(btn,o){return api(o||{op:'list'},btn).then(function(r){if(r){R=r;$('login').hidden=true;$('app').hidden=false;draw()}return r})}
 function rs(f,w,h,crop,type,cb,q){var i=new Image(),u=URL.createObjectURL(f);i.onload=function(){var c=document.createElement('canvas'),s=Math.min(1,w/i.width,h/i.height);if(crop){var a=w/h,sx=0,sy=0,sw=i.width,sh=i.height;if(i.width/i.height>a){sw=i.height*a;sx=(i.width-sw)/2}else{sh=i.width/a;sy=(i.height-sh)/2}c.width=w;c.height=h;c.getContext('2d').drawImage(i,sx,sy,sw,sh,0,0,w,h)}else{c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height)}URL.revokeObjectURL(u);cb(c.toDataURL(type,q||.8))};i.src=u}
+
+/* v53 cover framing editor: choose shape, drag, zoom; the saved picture is shown uncropped on the website */
+function coverEditor(f,done){var img=new Image(),url=URL.createObjectURL(f);
+ img.onerror=function(){URL.revokeObjectURL(url);toast('Could not read this photo.','err')};
+ img.onload=function(){var IW=img.width,IH=img.height,ov=document.createElement('div'),pr=IW/IH,whole=Math.max(1,Math.min(3,pr));
+  var SH=[['Whole photo',0],['Wide 3:1',3],['Standard 16:9',16/9],['Photo 4:3',4/3]],cur=0,z=1,ox=.5,oy=.35;
+  ov.id='cvov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Frame the cover photo');ov.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(3,6,18,.88);overflow:auto;padding:14px;display:flex;justify-content:center;align-items:flex-start';
+  ov.innerHTML='<div class="card" style="width:100%;max-width:560px;background:var(--bg);border:1px solid var(--gb);margin:0"><h3>Frame the cover photo</h3><p class="sub">Choose a shape, then drag the photo to choose which part is shown. Use Zoom to bring people closer. <b>Whole photo</b> hides nothing.</p><div id="cvsh" style="display:flex;gap:8px;flex-wrap:wrap"></div><div id="cvbox" style="margin-top:12px;width:100%;background:#000;border:1px solid var(--gb);border-radius:12px;overflow:hidden;touch-action:none;cursor:grab"><canvas id="cvc" style="display:block;width:100%"></canvas></div><label for="cvz" style="margin-top:12px">Zoom</label><input id="cvz" type="range" min="100" max="300" value="100" style="width:100%"><p class="sub" id="cvn"></p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="g" id="cvs" type="button">Save cover photo</button><button id="cvx" type="button">Cancel</button></div></div>';
+  document.body.appendChild(ov);var $o=function(i){return ov.querySelector('#'+i)},c=$o('cvc'),box=$o('cvbox'),cx=c.getContext('2d');
+  function ratio(){return SH[cur][1]||whole}
+  function paint(g,W,H){var s=Math.max(W/IW,H/IH)*z,dw=IW*s,dh=IH*s;g.fillStyle='#000';g.fillRect(0,0,W,H);g.drawImage(img,-(dw-W)*ox,-(dh-H)*oy,dw,dh)}
+  function draw(){c.width=560;c.height=Math.round(560/ratio());paint(cx,c.width,c.height);$o('cvn').textContent='Saved size about 1000 × '+Math.round(1000/ratio())+' px. The website shows the saved picture as it is, nothing more is cropped.'}
+  function btns(){var d=$o('cvsh');d.innerHTML='';SH.forEach(function(x,i){var b=document.createElement('button');b.type='button';b.textContent=x[0];b.style.marginTop='0';b.setAttribute('aria-pressed',i===cur?'true':'false');if(i===cur)b.className='g';b.onclick=function(){cur=i;ox=.5;oy=i===0?.5:.35;btns();draw()};d.appendChild(b)})}
+  btns();draw();
+  $o('cvz').oninput=function(){z=this.value/100;draw()};
+  var dr=null;box.onpointerdown=function(e){dr={x:e.clientX,y:e.clientY};try{box.setPointerCapture(e.pointerId)}catch(_){}box.style.cursor='grabbing'};
+  box.onpointermove=function(e){if(!dr)return;var r=c.getBoundingClientRect(),k=c.width/r.width,W=c.width,H=c.height,s=Math.max(W/IW,H/IH)*z,sx=IW*s-W,sy=IH*s-H,dx=(e.clientX-dr.x)*k,dy=(e.clientY-dr.y)*k;dr={x:e.clientX,y:e.clientY};if(sx>.5)ox=Math.min(1,Math.max(0,ox-dx/sx));if(sy>.5)oy=Math.min(1,Math.max(0,oy-dy/sy));draw()};
+  box.onpointerup=box.onpointercancel=function(){dr=null;box.style.cursor='grab'};
+  function close(){URL.revokeObjectURL(url);ov.remove()}
+  $o('cvx').onclick=close;
+  $o('cvs').onclick=function(){var out=null,Ws=[1000,800,640,480],i,q;for(i=0;i<Ws.length&&!out;i++){var o=document.createElement('canvas');o.width=Ws[i];o.height=Math.round(Ws[i]/ratio());paint(o.getContext('2d'),o.width,o.height);for(q=.85;q>=.3;q-=.1){var u=o.toDataURL('image/jpeg',q);if(u.length<=46000){out=u;break}}}
+   if(!out){toast('Photo is too detailed. Try another photo.','err');return}close();done(out)};
+ };img.src=url}
 var TABS=[['ov','Overview'],['rq','Requests'],['pp','Participants'],['rs','Results'],['vs','Visitors'],['wb','Website'],['bz','Business'],['st','Settings']];
 function draw(){var pend=(R.apps||[]).filter(function(a){return a.status=='Pending'}).length;
  $('tabs').innerHTML=TABS.map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" data-t="'+t[0]+'">'+t[1]+(t[0]=='rq'&&pend?'<i>'+pend+'</i>':'')+'</button>'}).join('');
@@ -123,7 +146,7 @@ function vVs(){var V=R.visits||[];return '<div class="glass card"><h3>Visitors</
 function vFilter(){var q=($('vq').value||'').toLowerCase(),rs=$('vt').rows;for(var i=1;i<rs.length;i++)rs[i].style.display=rs[i].textContent.toLowerCase().indexOf(q)<0?'none':''}
 function vRs(){return '<div class="glass card"><h3>Recent results</h3><p class="sub">Latest 100 assessment attempts.</p><div class="tw"><table><tr><th>Name</th><th>Phone</th><th>Score</th><th>Certificate ID</th><th>Date</th><th>Status</th></tr>'+R.results.map(function(p){return '<tr><td>'+E(p.name)+'</td><td>'+E(p.phone)+'</td><td>'+E(p.score)+'</td><td>'+E(p.id)+'</td><td>'+E(p.date)+'</td><td>'+(p.status=='CANCELLED'?'<span class="pill p-Rejected">Cancelled</span>':p.status=='FAILED'?'<span class="pill p-Rejected">Not passed</span>':'<span class="pill p-Approved">Certified</span>')+'</td></tr>'}).join('')+'</table></div></div>'}
 function vWb(){var S=R.site;return '<div class="glass card"><h3>Main website content</h3><p class="sub">Changes appear on the main website automatically.</p><label>Profile photo '+(S.has_photo?'(uploaded)':'(using default)')+'</label><input type="file" id="spf" accept="image/*">'+
- '<label>Cover photo (top of the main website) '+(S.has_cover?'(uploaded)':'(none, nothing is shown)')+'</label><input type="file" id="scv" accept="image/*">'+(S.has_cover?'<button class="g" id="scx" type="button">Remove cover photo</button>':'')+'<p class="sub">Use a wide landscape photo (about 3:1). It is cropped to fit and resized automatically. Only your own real photo should be used.</p>'+
+ '<label>Cover photo (top of the main website) '+(S.has_cover?'(uploaded)':'(none, nothing is shown)')+'</label><input type="file" id="scv" accept="image/*">'+(S.has_cover?'<button class="g" id="scx" type="button">Remove cover photo</button>':'')+'<p class="sub">After choosing a photo you can frame it: pick the shape, drag to choose which part is shown, and zoom. Only your own real photo should be used.</p>'+
  '<label><input type="checkbox" id="swd"'+(S.demo===true?' checked':'')+'> Show the sample (demo) projects. Untick once you have added your own.</label></div>'+
  '<div class="glass card"><h3>Add a real project</h3><div class="g2"><div><label>Title</label><input id="pjt"></div><div><label>Category</label><input id="pjg"></div><div><label>Short description</label><input id="pjd"></div><div><label>Image</label><input id="pji" type="file" accept="image/*"></div></div><button class="g" id="pja">Add project</button>'+
  (S.projects.length?'<div class="tw" style="margin-top:12px"><table><tr><th>Your projects</th><th>Category</th><th></th></tr>'+S.projects.map(function(p){return '<tr><td>'+E(p.title)+'</td><td>'+E(p.tag)+'</td><td><button class="s d" data-a="delpj" data-id="'+p.id+'">Remove</button></td></tr>'}).join('')+'</table></div>':'')+'</div>'}
@@ -189,7 +212,7 @@ $('main').onchange=function(e){var t=e.target,id=t.id;
  else if(id=='npf'&&t.files[0])rs(t.files[0],200,250,true,'image/jpeg',function(u){nph=u});
  else if(id=='pji'&&t.files[0])rs(t.files[0],480,300,true,'image/jpeg',function(u){pjImg=u},.6);
  else if(id=='spf'&&t.files[0])rs(t.files[0],300,375,true,'image/jpeg',function(u){load(null,{op:'setcfg',values:{site_photo:u}}).then(function(){toast('Profile photo saved.','ok')})},.7);
- else if(id=='scv'&&t.files[0]){var cf=t.files[0],tryQ=function(q){rs(cf,1000,333,true,'image/jpeg',function(u){if(u.length>46000&&q>.3)return tryQ(q-.1);if(u.length>46000){toast('Photo is too detailed. Try another photo.','err');return}load(null,{op:'setcfg',values:{site_cover:u}}).then(function(r){if(r)toast('Cover photo saved.','ok')})},q)};tryQ(.7)}
+ else if(id=='scv'&&t.files[0]){var cf=t.files[0];t.value='';coverEditor(cf,function(u){load(null,{op:'setcfg',values:{site_cover:u}}).then(function(r){if(r)toast('Cover photo saved.','ok')})})}
  else if(id=='gli'&&t.files[0]){glFit(t.files[0],function(u){glImg=u;toast('Image ready. Press Add to gallery.','ok')})}
  else if(id=='glr'&&t.files[0]){glFit(t.files[0],function(u){load(null,{op:'gedit',id:glT,image:u}).then(function(r){if(r)toast('Image replaced.','ok')})})}
  else if(t.dataset&&t.dataset.a=='gshow')load(t,{op:'gedit',id:t.dataset.id,show:t.checked}).then(function(r){if(r)toast(t.checked?'Now shown on the website.':'Hidden from the website.','ok')})
